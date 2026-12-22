@@ -17,11 +17,14 @@
       parent.postMessage({ state: yt.getPlayerState(), title: d.title || "", by: d.author || "", id: d.video_id || "",
         volume: yt.getVolume(), count: (yt.getPlaylist() || []).length, errors }, HOME);
     };
+    // Setting 0 on its own comes out as 5 (YouTube, seen 12-22), so 0 is muted
+    const loud = v => { yt.setVolume(v); if (v) yt.unMute(); else yt.mute(); };
+    const mix = () => { const id = first; first = null; yt.loadPlaylist({ listType: "playlist", list: "RD" + id, index: 1 }); };
     const act = {
       // The song asked for, then YouTube's mix of songs like it
-      play(m) { errors = 0; first = m.mix ? m.ids[0] : null; yt.setVolume(m.volume); yt.unMute(); yt.loadPlaylist(m.ids); },
-      next() { yt.nextVideo(); }, back() { yt.previousVideo(); }, pause() { yt.pauseVideo(); },
-      go() { yt.playVideo(); }, volume(m) { yt.setVolume(m.volume); }, tell() {}
+      play(m) { errors = 0; first = m.mix ? m.ids[0] : null; loud(m.volume); yt.loadPlaylist(m.ids); },
+      next() { if (first) mix(); else yt.nextVideo(); }, back() { yt.previousVideo(); }, pause() { yt.pauseVideo(); },
+      go() { yt.playVideo(); }, volume(m) { loud(m.volume); }, tell() {}
     };
     addEventListener("message", e => {
       if (e.origin !== HOME || !e.data || !Object.hasOwn(act, e.data.do)) return;
@@ -36,8 +39,7 @@
           onReady() { yt = p; if (waiting) { act[waiting.do](waiting); waiting = null; } tell(); },
           onStateChange(e) {
             if (e.data === YT.PlayerState.ENDED && first && (yt.getPlaylistIndex() || 0) >= (yt.getPlaylist() || []).length - 1) {
-              const id = first; first = null;
-              yt.loadPlaylist({ listType: "playlist", list: "RD" + id, index: 1 });
+              mix();
             }
             tell();
           },
